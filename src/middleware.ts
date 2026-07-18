@@ -1,4 +1,4 @@
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PROTECTED_PREFIXES = ["/trip", "/account"];
@@ -18,7 +18,7 @@ export async function middleware(request: NextRequest) {
         set(name: string, value: string, options) {
           response.cookies.set({ name, value, ...options });
         },
-        remove(name: string, options) {
+        remove(name: string, options: CookieOptions) {
           response.cookies.set({ name, value: "", ...options });
         },
       },

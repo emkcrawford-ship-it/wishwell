@@ -1,0 +1,63 @@
+-- Sample / development data.
+-- All prices are illustrative estimates for development only — NOT official pricing.
+
+insert into subscription_plans (slug, name, price_cents, billing_type, features) values
+  ('free', 'Free Plan', 0, 'one_time', '{"saved_trips":1,"ai_messages":10,"itinerary_regenerations":2}'),
+  ('trip_concierge', 'Trip Concierge Pass', 4900, 'one_time', '{"saved_trips":"unlimited","ai_messages":"unlimited","itinerary_regenerations":"unlimited"}')
+on conflict (slug) do nothing;
+
+insert into destinations (slug, name, region) values
+  ('disneyland', 'Disneyland Resort', 'California'),
+  ('walt-disney-world', 'Walt Disney World Resort', 'Florida')
+on conflict (slug) do nothing;
+
+-- Parks
+insert into parks (destination_id, slug, name, typical_hours)
+select d.id, p.slug, p.name, p.hours::jsonb from destinations d
+join (values
+  ('disneyland', 'disneyland-park', 'Disneyland Park', '{"open":"08:00","close":"22:00"}'),
+  ('disneyland', 'disney-california-adventure', 'Disney California Adventure', '{"open":"08:00","close":"22:00"}'),
+  ('walt-disney-world', 'magic-kingdom', 'Magic Kingdom', '{"open":"09:00","close":"22:00"}'),
+  ('walt-disney-world', 'epcot', 'EPCOT', '{"open":"09:00","close":"21:00"}'),
+  ('walt-disney-world', 'hollywood-studios', 'Disney''s Hollywood Studios', '{"open":"09:00","close":"21:00"}'),
+  ('walt-disney-world', 'animal-kingdom', 'Disney''s Animal Kingdom', '{"open":"08:00","close":"20:00"}')
+) as p(dest_slug, slug, name, hours) on d.slug = p.dest_slug
+on conflict (slug) do nothing;
+
+-- Hotels (sample, illustrative)
+insert into hotels (destination_id, name, category, walking_distance_minutes, has_shuttle, has_early_entry, has_pool, has_kitchen, parking_fee_per_night, resort_fee_per_night, luxury_level, best_for, notes, source_updated_at)
+select d.id, h.name, h.category, h.walk, h.shuttle, h.early, h.pool, h.kitchen, h.parking, h.resort_fee, h.luxury, h.best_for::text[], h.notes, current_date
+from destinations d
+join (values
+  ('walt-disney-world', 'Disney''s All-Star Movies Resort', 'value', null, true, true, true, false, 0, 0, 2, ARRAY['value','young_children'], 'Budget-friendly, longer bus commutes to parks.'),
+  ('walt-disney-world', 'Disney''s Port Orleans – Riverside', 'moderate', null, true, true, true, false, 0, 0, 3, ARRAY['young_children','value'], 'Themed, boat access to Disney Springs.'),
+  ('walt-disney-world', 'Disney''s Grand Floridian Resort & Spa', 'deluxe', 5, true, true, true, false, 0, 45, 5, ARRAY['adults','luxury'], 'Monorail access to Magic Kingdom, premium pricing.'),
+  ('walt-disney-world', 'Wyndham Bonnet Creek', 'off_property', null, false, false, true, true, 20, 0, 3, ARRAY['value','families'], 'Good Neighbor-adjacent, kitchens help lower food cost.'),
+  ('disneyland', 'Disney''s Grand Californian Hotel & Spa', 'deluxe', 3, false, true, true, false, 35, 0, 5, ARRAY['adults','luxury'], 'Private entrance into Disney California Adventure.'),
+  ('disneyland', 'Disneyland Hotel', 'deluxe', 8, true, true, true, false, 35, 0, 4, ARRAY['young_children','value'], 'Classic themed rooms, monorail station on-site.'),
+  ('disneyland', 'Best Western Plus Park Place Inn', 'off_property', 10, false, false, true, false, 0, 0, 2, ARRAY['value'], 'Walkable, no early entry benefit.')
+) as h(dest_slug, name, category, walk, shuttle, early, pool, kitchen, parking, resort_fee, luxury, best_for, notes) on d.slug = h.dest_slug;
+
+-- Restaurants (sample)
+insert into restaurants (destination_id, name, service_type, price_level, land, best_for, drawbacks, reservation_difficulty, typical_duration_minutes, good_for_arrival_day, good_for_departure_day, good_for_midday_break, source_updated_at)
+select d.id, r.name, r.service_type, r.price_level, r.land, r.best_for::text[], r.drawbacks, r.difficulty, r.duration, r.arrival, r.departure, r.midday, current_date
+from destinations d
+join (values
+  ('walt-disney-world', 'Be Our Guest Restaurant', 'table_service', 3, 'Magic Kingdom', ARRAY['families','first_visit'], 'Very hard to book, no character interaction at meals.', 'very_hard', 75, false, false, true),
+  ('walt-disney-world', 'Cinderella''s Royal Table', 'character_meal', 4, 'Magic Kingdom', ARRAY['princess_fans','photo_ops'], 'Expensive, requires prepayment.', 'very_hard', 75, false, false, false),
+  ('walt-disney-world', 'Satu''li Canteen', 'quick_service', 2, 'Animal Kingdom', ARRAY['dietary_restrictions','picky_eaters'], 'Limited seating at peak times.', 'easy', 30, true, true, true),
+  ('disneyland', 'Storytellers Cafe', 'character_meal', 3, 'Disneyland Hotel', ARRAY['families','breakfast'], 'Books up weeks in advance for weekend breakfast.', 'hard', 60, true, false, false),
+  ('disneyland', 'Bengal Barbecue', 'quick_service', 1, 'Adventureland', ARRAY['quick_snack','picky_eaters'], 'Very limited seating.', 'easy', 15, true, true, true)
+) as r(dest_slug, name, service_type, price_level, land, best_for, drawbacks, difficulty, duration, arrival, departure, midday) on d.slug = r.dest_slug;
+
+-- Attractions (sample)
+insert into attractions (park_id, name, land, attraction_type, height_requirement_inches, thrill_level, is_dark, is_loud, has_drops, has_spinning, has_motion_simulation, sensory_intensity, typical_duration_minutes, best_time_of_day, child_friendly, senior_friendly, lightning_lane_relevant, good_rope_drop_priority, queue_environment, accessibility_notes, source_updated_at)
+select p.id, a.name, a.land, a.attraction_type, a.height, a.thrill, a.dark, a.loud, a.drops, a.spin, a.sim, a.sensory, a.duration, a.best_time, a.child_ok, a.senior_ok, a.lightning_lane, a.rope_drop, a.queue_env, a.access_notes, current_date
+from parks p
+join (values
+  ('magic-kingdom', 'Seven Dwarfs Mine Train', 'Fantasyland', 'family_coaster', 38, 3, false, false, true, false, false, 3, 3, 'morning', true, true, true, true, 'outdoor', 'Transfer required; not a good fit for severe motion sensitivity.'),
+  ('magic-kingdom', 'It''s a Small World', 'Fantasyland', 'dark_ride', null, 1, true, true, false, false, false, 2, 11, 'any', true, true, false, false, 'indoor', 'Wheelchair accessible without transfer.'),
+  ('magic-kingdom', 'Space Mountain', 'Tomorrowland', 'coaster', 44, 4, true, true, true, false, false, 4, 3, 'morning', false, false, true, true, 'indoor', 'Dark, fast; not recommended for those sensitive to darkness.'),
+  ('disneyland-park', 'Star Wars: Rise of the Resistance', 'Galaxy''s Edge', 'dark_ride', 40, 4, true, true, true, false, true, 4, 18, 'morning', false, true, true, true, 'mixed', 'Long, complex ride system; ask about accessibility boarding.'),
+  ('disney-california-adventure', 'Radiator Springs Racers', 'Cars Land', 'family_coaster', 40, 3, false, false, true, false, false, 3, 4, 'morning', true, true, true, true, 'outdoor', 'Single-rider line often available.')
+) as a(park_slug, name, land, attraction_type, height, thrill, dark, loud, drops, spin, sim, sensory, duration, best_time, child_ok, senior_ok, lightning_lane, rope_drop, queue_env, access_notes) on p.slug = a.park_slug;
